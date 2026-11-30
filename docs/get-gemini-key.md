@@ -5,16 +5,16 @@ The live Secretary uses Google's `gemini-3.5-flash-lite` model through the offic
 1. Open Google AI Studio: https://aistudio.google.com/apikey
 2. Sign in with a Google account.
 3. Create an API key. Copy it once and store it in a password manager or a local notes file that is not shared.
-4. In the project folder, open `.env.local` (create it with `npm run setup` if it is missing).
-5. Set the line:
+4. The easiest path: open the running app, go to Settings, then Keys, paste the key, and click Save keys. You do not need to edit a file.
+5. If you prefer a file, open `.env.local` (create it with `npm run setup` if it is missing) and set:
 
 ```
 GOOGLE_GENERATIVE_AI_API_KEY=your-key-here
 ```
 
-6. Save the file and restart `npm run dev` if it is already running.
+Then save the file and restart `npm run dev` if it is already running.
 
-Never paste the key into a chat, an email, a GitHub issue, or the source code. The app reads it only from the environment.
+Never paste the key into a chat, an email, a GitHub issue, or the source code.
 
 ## Optional fallback: Vercel AI Gateway
 

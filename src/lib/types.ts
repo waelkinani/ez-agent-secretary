@@ -1,5 +1,7 @@
 export type TaskTag = "auto" | "ok";
 
+export type HelpTopic = "email" | "calendar" | "follow-ups" | "reviews" | "summaries";
+
 export type Task = {
   id: string;
   title: string;
@@ -11,6 +13,7 @@ export type Task = {
   waiting: boolean;
   draft?: string;
   createdAt: string;
+  demo?: boolean;
 };
 
 export type ApprovalStatus = "pending" | "approved" | "denied";
@@ -28,6 +31,7 @@ export type Approval = {
   /** AI SDK approval id, when this came from a live tool call. */
   approvalId?: string;
   toolCallId?: string;
+  demo?: boolean;
 };
 
 export type InboxItem = {
@@ -37,6 +41,7 @@ export type InboxItem = {
   body: string;
   at: string;
   unread: boolean;
+  demo?: boolean;
 };
 
 export type ReviewItem = {
@@ -46,6 +51,7 @@ export type ReviewItem = {
   text: string;
   at: string;
   replied: boolean;
+  demo?: boolean;
 };
 
 export type CalendarEvent = {
@@ -54,7 +60,8 @@ export type CalendarEvent = {
   when: string;
   where?: string;
   notes?: string;
-  source: "demo" | "approved-tool";
+  source: "demo" | "approved-tool" | "google";
+  demo?: boolean;
 };
 
 export type SentMail = {
@@ -73,6 +80,26 @@ export type CustomLang = {
   rtl: boolean;
 };
 
+export type DriveFolders = {
+  allAgents?: string;
+  secretary?: string;
+};
+
+export type GoogleTokenSet = {
+  accessToken: string;
+  refreshToken: string;
+  expiry: number;
+  scopes: string[];
+  email: string;
+  tokenType?: string;
+};
+
+export type AppSecrets = {
+  geminiKey?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+};
+
 export type AppStore = {
   tasks: Task[];
   approvals: Approval[];
@@ -84,9 +111,29 @@ export type AppStore = {
   customLangs: CustomLang[];
   businessName: string;
   businessHours: string;
+  ownerName: string;
+  businessType: string;
+  helpWith: HelpTopic[];
+  onboardingCompleted: boolean;
+  demoEnabled: boolean;
+  /** Encrypted Google OAuth tokens. Never send this field to the browser. */
+  googleTokensEnc?: string;
+  googleEmail?: string;
+  googleScopes?: string[];
+  googleConnectedAt?: string;
+  driveFolders?: DriveFolders;
+  /** Encrypted API keys entered in Settings. Never send this field to the browser. */
+  appSecretsEnc?: string;
 };
 
 export type ChatRequestBody = {
   messages: unknown[];
   lang?: string;
+};
+
+export type GoogleConnectionPublic = {
+  connected: boolean;
+  email?: string;
+  scopes?: string[];
+  connectedAt?: string;
 };

@@ -14,11 +14,11 @@
 
 ## I approved a send, but no email arrived
 
-That is expected in the first version. Demo mode records the send in the app and does not talk to a real mailbox. A live Gmail send is an optional later step. See [install.md](install.md).
+If you have not connected Google, the send is only recorded in the app. Connect Gmail in Settings > Connections, then approve a send again. See [connect-google.md](connect-google.md).
 
 ## Approvals never appear
 
-- Open the Approvals tab. The first run includes one example item (a draft send to Alex Rivera).
+- The first run starts empty, so the Approvals tab is empty until the Secretary wants to send, post, or add a calendar event, or until you turn on Try demo data.
 - If you asked the live model to send or to add a calendar event, wait for the reply to finish, then refresh the Approvals tab.
 - Safe tools (summaries and drafts) do not create an approval, on purpose.
 
@@ -43,3 +43,18 @@ A Vercel deploy without Redis cannot keep a local file between requests. Add the
 ## I see a passcode screen I did not expect
 
 `OWNER_PASSCODE` is set in the environment. Enter that passcode, or remove the variable from `.env.local` for a private local run (do not leave a public deploy unlocked).
+
+## Google sign-in failed or shows a redirect error
+
+- Confirm the Authorized redirect URI in Google Cloud matches the site you are using, exactly: `http://localhost:3000/api/auth/google/callback` locally, or `https://YOUR-PROJECT.vercel.app/api/auth/google/callback` on Vercel.
+- In Testing mode, add your Google account as a test user on the OAuth consent screen.
+- Confirm the client ID and secret in Settings > Keys (or `.env.local`).
+- Confirm `ENCRYPTION_KEY` is set. The installer and `npm run setup` create it locally.
+
+## The hosted app says it is not ready yet
+
+On Vercel, the app needs `OWNER_PASSCODE`, `ENCRYPTION_KEY`, and Upstash Redis. Add any missing item in the Vercel project settings (or the Upstash integration), then redeploy or refresh. See [deploy-vercel.md](deploy-vercel.md).
+
+## I still see the old example tasks after updating
+
+The app now starts empty. After you pull a new version, restart it. Older auto-seeded example data is cleared once. You can turn example data back on with Try demo data in Settings.

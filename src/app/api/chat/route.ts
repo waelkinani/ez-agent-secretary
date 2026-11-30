@@ -8,8 +8,9 @@ import { createSecretaryAgent } from "@/lib/agent";
 import { requireOwner } from "@/lib/auth";
 import { demoSecretaryReply, demoUiStream } from "@/lib/demo-chat";
 import { detectReplyLanguage } from "@/lib/language";
-import { getSecretaryModel, hasLiveModel } from "@/lib/model";
+import { getSecretaryModel, hasLiveModelAsync } from "@/lib/model";
 import { persistApprovalRequests } from "@/lib/persist-approvals";
+import { loadStore } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -32,13 +33,22 @@ export async function POST(req: Request) {
   const body = (await req.json()) as { messages?: UIMessage[]; lang?: string };
   const messages = body.messages ?? [];
   const replyLang = detectReplyLanguage(lastUserText(messages), body.lang || "en");
+  const store = await loadStore();
+  const profile = {
+    ownerName: store.ownerName,
+    businessName: store.businessName,
+    businessType: store.businessType,
+    helpWith: store.helpWith,
+    googleEmail: store.googleEmail,
+    demoEnabled: store.demoEnabled,
+  };
 
-  if (!hasLiveModel()) {
+  if (!(await hasLiveModelAsync())) {
     const demo = await demoSecretaryReply(messages, body.lang || "en");
     return demoUiStream(demo.text);
   }
 
-  const agent = createSecretaryAgent(getSecretaryModel(), replyLang);
+  const agent = createSecretaryAgent(await getSecretaryModel(), replyLang, profile);
   const result = await agent.stream({
     messages: await convertToModelMessages(messages),
   });

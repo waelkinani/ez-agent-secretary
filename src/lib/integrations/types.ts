@@ -5,6 +5,7 @@ export type MailProvider = {
   label: string;
   listInbox(): Promise<InboxItem[]>;
   sendEmail(input: { to: string; subject: string; body: string }): Promise<SentMail>;
+  createDraft?(input: { to: string; subject: string; body: string }): Promise<{ id: string; demo: boolean }>;
 };
 
 export type CalendarProvider = {
@@ -19,4 +20,10 @@ export type ReviewProvider = {
   label: string;
   listReviews(): Promise<ReviewItem[]>;
   postReply(input: { reviewId: string; body: string }): Promise<{ ok: boolean; demo: boolean }>;
+};
+
+export type DriveProvider = {
+  id: "demo" | "google-drive";
+  label: string;
+  ensureAgentFolders(): Promise<{ allAgents?: string; secretary?: string }>;
 };

@@ -1,28 +1,76 @@
-# Deploy on Vercel
+# Deploy EZ Agent Secretary on Vercel
 
-This guide is for a later step, when you want a hosted copy of the app. The Deploy button points at the public repo https://github.com/waelkinani/ez-agent-secretary. It does not deploy anything by itself until you click it and sign in to your own Vercel account.
+This is the click-by-click path to a hosted copy you can open from any phone or computer. The Vercel Hobby plan and a free Upstash Redis database are enough. This guide does not deploy anything until you click the button and sign in to your own Vercel account.
 
-## Environment variables to set in Vercel
+```
+You click Deploy
+        |
+        v
+Vercel copies this GitHub repo into your account
+        |
+        +-- You set OWNER_PASSCODE, ENCRYPTION_KEY, and a Gemini key
+        +-- Vercel offers Upstash for Redis (accept the free tier)
+        |
+        v
+Your URL goes live
+        |
+        v
+You open it, enter your passcode, finish setup, connect Google
+```
 
-Add these in the Vercel project settings (Settings, Environment Variables). Do not put them in source files.
+## 1. Click Deploy
 
-- `GOOGLE_GENERATIVE_AI_API_KEY` (required for live replies)
-- `OWNER_PASSCODE` (required on a public URL so only you can open the app)
-- `OWNER_SESSION_SECRET` (recommended; any long random string)
-- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (recommended on Vercel, because a local file is not a good fit for serverless)
-- `AI_GATEWAY_API_KEY` (optional fallback)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fwaelkinani%2Fez-agent-secretary&project-name=ez-agent-secretary&repository-name=ez-agent-secretary&env=OWNER_PASSCODE%2CENCRYPTION_KEY%2CGOOGLE_GENERATIVE_AI_API_KEY&envDescription=OWNER_PASSCODE%20keeps%20your%20copy%20private.%20ENCRYPTION_KEY%20%2864%20hex%20characters%29%20protects%20stored%20tokens%20and%20keys.%20GOOGLE_GENERATIVE_AI_API_KEY%20is%20a%20free%20Gemini%20key%20for%20live%20replies.%20Redis%20is%20added%20by%20the%20Upstash%20for%20Redis%20integration.&envLink=https%3A%2F%2Fgithub.com%2Fwaelkinani%2Fez-agent-secretary%2Fblob%2Fmain%2Fdocs%2Fdeploy-vercel.md&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22upstash%22%2C%22productSlug%22%3A%22upstash-kv%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
-## One-click Deploy button
+If the button does not work, open this URL:
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/waelkinani/ez-agent-secretary&env=GOOGLE_GENERATIVE_AI_API_KEY,OWNER_PASSCODE&envDescription=Gemini%20key%20for%20live%20replies%20and%20an%20owner%20passcode%20so%20the%20app%20is%20not%20open%20to%20the%20public&project-name=ez-agent-secretary&repository-name=ez-agent-secretary)
+https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fwaelkinani%2Fez-agent-secretary&project-name=ez-agent-secretary&repository-name=ez-agent-secretary&env=OWNER_PASSCODE%2CENCRYPTION_KEY%2CGOOGLE_GENERATIVE_AI_API_KEY&envDescription=OWNER_PASSCODE%20keeps%20your%20copy%20private.%20ENCRYPTION_KEY%20%2864%20hex%20characters%29%20protects%20stored%20tokens%20and%20keys.%20GOOGLE_GENERATIVE_AI_API_KEY%20is%20a%20free%20Gemini%20key%20for%20live%20replies.%20Redis%20is%20added%20by%20the%20Upstash%20for%20Redis%20integration.&envLink=https%3A%2F%2Fgithub.com%2Fwaelkinani%2Fez-agent-secretary%2Fblob%2Fmain%2Fdocs%2Fdeploy-vercel.md&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22upstash%22%2C%22productSlug%22%3A%22upstash-kv%22%2C%22protocol%22%3A%22storage%22%7D%5D
 
-## Manual deploy
+## 2. Sign in to Vercel
 
-1. Push this project to a git host you control (only when you are ready for it to be public or private on that host).
-2. Import the repo in Vercel: https://vercel.com/new
-3. Set the environment variables listed above.
-4. Deploy. The build command is `npm run build`. The output is a standard Next.js 16 app.
-5. Open the URL, enter your owner passcode, and confirm the Team screen loads.
-6. Send a test chat such as "Please summarize the inbox."
+Use GitHub to sign in (or create a free Vercel account). Allow Vercel to create a copy of the repo under your GitHub account when it asks.
 
-Hobby plan is enough for a first deploy. Redis should be a free Upstash database if you do not already have one.
+## 3. Fill in the environment variables
+
+Vercel will ask for these values. Type them yourself. Do not put them in a chat or in a source file.
+
+- `OWNER_PASSCODE` - a private passcode you will enter to open the app. Required on a public URL.
+- `ENCRYPTION_KEY` - a long random secret used to protect stored tokens and keys. A 64-character hex string is ideal. You can make one on your computer with: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+- `GOOGLE_GENERATIVE_AI_API_KEY` - a free Gemini key for live Secretary replies. See [get-gemini-key.md](get-gemini-key.md). You can also paste this later in Settings > Keys.
+
+## 4. Add Redis (required on Vercel)
+
+The Deploy button includes the Upstash for Redis Marketplace integration. When Vercel asks you to add a store:
+
+1. Choose Upstash for Redis.
+2. Sign in or create a free Upstash account.
+3. Create a new database (or connect an existing one) on the free tier.
+4. Finish the link so `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are added for you.
+
+A hosted copy cannot keep a local file between visits, so Redis is required here.
+
+## 5. Deploy and open your URL
+
+Click Deploy and wait until Vercel says it is ready. Open the URL it gives you.
+
+- If you see a screen that says the hosted copy is not ready yet, one of the required items is still missing. Add it in Vercel (Project, Settings, Environment Variables, or the Upstash integration), then redeploy or refresh.
+- Enter the owner passcode you chose.
+- Finish the short first-run setup (your name, business, what to help with, language).
+- Open Settings > Connections to connect Google.
+
+## 6. Google sign-in on your live URL
+
+The app uses your live URL automatically as the OAuth redirect, for example `https://YOUR-PROJECT.vercel.app/api/auth/google/callback`.
+
+Add that exact URI in your Google Cloud OAuth client, next to the local one (`http://localhost:3000/api/auth/google/callback`). See [connect-google.md](connect-google.md). You can paste the Google client ID and secret in Settings > Keys.
+
+## Manual deploy (optional)
+
+If you would rather import the repo yourself:
+
+1. Open https://vercel.com/new and import `waelkinani/ez-agent-secretary` (or your fork).
+2. Add the environment variables listed above.
+3. Add the Upstash for Redis integration.
+4. Deploy. The build command is `npm run build`.
+
+Hobby plan is enough for a first deploy.

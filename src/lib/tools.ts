@@ -17,7 +17,7 @@ export function createSecretaryTools() {
         limit: z.number().int().min(1).max(20).optional(),
       }),
       execute: async ({ limit }) => {
-        const items = await getMailProvider().listInbox();
+        const items = await (await getMailProvider()).listInbox();
         const slice = items.slice(0, limit ?? 10);
         const unread = slice.filter((m) => m.unread);
         return {
@@ -47,7 +47,7 @@ export function createSecretaryTools() {
         const task: Task = {
           id: id("task"),
           title: `Draft a reply to ${to}`,
-          sub: "Draft only. Sending waits for your OK. (example)",
+          sub: "Draft only. Sending waits for your OK.",
           tag: "ok",
           lit: 2,
           kind: "email",
@@ -59,7 +59,18 @@ export function createSecretaryTools() {
         await updateStore((s) => {
           s.tasks.unshift(task);
         });
-        return { ok: true, taskId: task.id, messageId: messageId ?? null, to, subject, draft: body };
+        let gmailDraftId: string | null = null;
+        const mail = await getMailProvider();
+        if (mail.createDraft) {
+          try {
+            const draft = await mail.createDraft({ to, subject, body });
+            gmailDraftId = draft.id;
+          } catch (err) {
+            // Keep the local draft even if Gmail draft creation fails.
+            console.warn("Could not create a Gmail draft.", err);
+          }
+        }
+        return { ok: true, taskId: task.id, messageId: messageId ?? null, to, subject, draft: body, gmailDraftId };
       },
     }),
 
@@ -75,7 +86,7 @@ export function createSecretaryTools() {
         const task: Task = {
           id: id("task"),
           title: `Draft a review reply to ${author}`,
-          sub: "Draft only. Posting waits for your OK. (example)",
+          sub: "Draft only. Posting waits for your OK.",
           tag: "ok",
           lit: 2,
           kind: "review",
@@ -102,7 +113,7 @@ export function createSecretaryTools() {
         const task: Task = {
           id: id("task"),
           title,
-          sub: sub || (due ? `Follow up, ${due} (example)` : "Follow-up task (example)"),
+          sub: sub || (due ? `Follow up, ${due}` : "Follow-up task"),
           tag: "auto",
           lit: 0,
           kind: "follow-up",
@@ -125,16 +136,19 @@ export function createSecretaryTools() {
       }),
       execute: async () => {
         const store = await loadStore();
-        const unread = store.inbox.filter((m) => m.unread);
+        const inbox = await (await getMailProvider()).listInbox();
+        const upcoming = await (await getCalendarProvider()).listEvents();
+        const unread = inbox.filter((m) => m.unread);
         const open = store.tasks.filter((t) => !t.done);
         const pending = store.approvals.filter((a) => a.status === "pending");
         return {
-          business: store.businessName,
+          business: store.businessName || "Your business",
           hours: store.businessHours,
+          owner: store.ownerName,
           unreadMail: unread.length,
           openTasks: open.length,
           pendingApprovals: pending.length,
-          upcoming: store.calendar.slice(0, 3),
+          upcoming: upcoming.slice(0, 3),
           highlights: unread.slice(0, 3).map((m) => `${m.from}: ${m.subject}`),
         };
       },
@@ -149,7 +163,7 @@ export function createSecretaryTools() {
         body: z.string(),
       }),
       execute: async ({ to, subject, body }) => {
-        const sent = await getMailProvider().sendEmail({ to, subject, body });
+        const sent = await (await getMailProvider()).sendEmail({ to, subject, body });
         await updateStore((s) => {
           const task = s.tasks.find((t) => t.waiting && t.kind === "email" && t.draft === body);
           if (task) {
@@ -177,7 +191,7 @@ export function createSecretaryTools() {
         body: z.string(),
       }),
       execute: async ({ reviewId, body }) => {
-        const result = await getReviewProvider().postReply({ reviewId, body });
+        const result = await (await getReviewProvider()).postReply({ reviewId, body });
         return {
           ok: result.ok,
           demo: result.demo,
@@ -198,12 +212,15 @@ export function createSecretaryTools() {
         notes: z.string().optional(),
       }),
       execute: async (input) => {
-        const event = await getCalendarProvider().addEvent(input);
+        const event = await (await getCalendarProvider()).addEvent(input);
+        const live = event.source === "google";
         return {
           ok: true,
           id: event.id,
-          demo: event.source !== "demo" ? event.source === "approved-tool" : true,
-          message: "Event added to the demo calendar. Nothing was written to a live Google Calendar.",
+          demo: !live,
+          message: live
+            ? "Event added to your Google Calendar."
+            : "Event added to the local calendar. Nothing was written to a live Google Calendar.",
         };
       },
     }),

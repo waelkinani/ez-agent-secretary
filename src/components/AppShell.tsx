@@ -3,8 +3,12 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ConnectionsView } from "@/components/ConnectionsView";
+import { KeysView } from "@/components/KeysView";
+import { Onboarding } from "@/components/Onboarding";
+import { SetupNeeded } from "@/components/SetupNeeded";
 import { allLangs, dirFor, langInfo, t } from "@/lib/i18n";
-import type { Approval, CustomLang, InboxItem, ReviewItem, Task, CalendarEvent } from "@/lib/types";
+import type { Approval, CustomLang, InboxItem, ReviewItem, Task, CalendarEvent, HelpTopic } from "@/lib/types";
 
 // Re-export wrappers so this client file does not import server-only modules.
 function L(lang: string, key: string) {
@@ -17,14 +21,23 @@ type Session = {
   hasLiveModel: boolean;
   modelSource: "google" | "gateway" | "none";
   storage: "redis" | "file" | "memory";
+  hosted?: boolean;
+  setupIssues?: Array<"owner-passcode" | "redis" | "encryption-key">;
+  setupNeeded?: boolean;
+  hasEncryptionKey?: boolean;
 };
 
-type Screen = "team" | "agent" | "chat" | "approvals" | "settings" | "language" | "ceo" | "rooms";
+type Screen = "team" | "agent" | "chat" | "approvals" | "settings" | "language" | "ceo" | "rooms" | "connections" | "keys";
 type AgentPane = "now" | "ok" | "done" | "chat";
 
 type Data = {
   businessName: string;
   businessHours: string;
+  ownerName: string;
+  businessType: string;
+  helpWith: HelpTopic[];
+  onboardingCompleted: boolean;
+  demoEnabled: boolean;
   inbox: InboxItem[];
   reviews: ReviewItem[];
   calendar: CalendarEvent[];
@@ -32,11 +45,18 @@ type Data = {
   approvals: Approval[];
   lang: string;
   customLangs: CustomLang[];
+  oauthConfigured?: boolean;
+  google?: { connected: boolean; email?: string };
 };
 
 const emptyData: Data = {
-  businessName: "Northside Studio (example)",
-  businessHours: "Tuesday to Saturday, 10 to 6 (example)",
+  businessName: "",
+  businessHours: "",
+  ownerName: "",
+  businessType: "",
+  helpWith: [],
+  onboardingCompleted: false,
+  demoEnabled: false,
   inbox: [],
   reviews: [],
   calendar: [],
@@ -56,6 +76,7 @@ export function AppShell() {
   const [input, setInput] = useState("");
   const [langQuery, setLangQuery] = useState("");
   const [newLang, setNewLang] = useState({ name: "", rtl: false });
+  const [googleBanner, setGoogleBanner] = useState("");
 
   const lang = data.lang || "en";
   const rtl = dirFor(lang) === "rtl";
@@ -70,15 +91,22 @@ export function AppShell() {
     setSession(sess);
     if (inbox && tasks && approvals) {
       setData({
-        businessName: inbox.businessName,
-        businessHours: inbox.businessHours,
-        inbox: inbox.inbox,
-        reviews: inbox.reviews,
-        calendar: inbox.calendar,
+        businessName: inbox.businessName || "",
+        businessHours: inbox.businessHours || "",
+        ownerName: inbox.ownerName || "",
+        businessType: inbox.businessType || "",
+        helpWith: inbox.helpWith || [],
+        onboardingCompleted: Boolean(inbox.onboardingCompleted),
+        demoEnabled: Boolean(inbox.demoEnabled),
+        inbox: inbox.inbox || [],
+        reviews: inbox.reviews || [],
+        calendar: inbox.calendar || [],
         tasks: tasks.tasks,
         approvals: approvals.approvals,
         lang: inbox.lang,
         customLangs: inbox.customLangs || [],
+        oauthConfigured: inbox.oauthConfigured,
+        google: inbox.google,
       });
     }
     return sess;
@@ -87,6 +115,24 @@ export function AppShell() {
   useEffect(() => {
     refresh().catch(() => {});
   }, [refresh]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const google = params.get("google");
+    if (!google) return;
+    if (google === "connected") {
+      setGoogleBanner("Google is connected. The Secretary can now read your inbox and calendar.");
+      setScreen("connections");
+    } else if (google === "denied") {
+      setGoogleBanner("Google sign-in was cancelled. You can try again when you are ready.");
+      setScreen("connections");
+    } else if (google === "error") {
+      setGoogleBanner("Google sign-in did not finish. Check the client ID, secret, and redirect URI, then try again.");
+      setScreen("connections");
+    }
+    window.history.replaceState({}, "", window.location.pathname);
+  }, []);
 
   const transport = useMemo(
     () =>
@@ -150,6 +196,15 @@ export function AppShell() {
     await refresh();
   }
 
+  async function setDemo(enabled: boolean) {
+    await fetch("/api/demo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(enabled ? { enabled: true } : { clear: true }),
+    });
+    await refresh();
+  }
+
   if (!session) {
     return (
       <div id="shell">
@@ -207,6 +262,36 @@ export function AppShell() {
     );
   }
 
+
+  const setupIssues = session.setupIssues || [];
+  const showSetup = Boolean(session.setupNeeded && setupIssues.length);
+  if (showSetup && (!session.passcodeRequired || session.authorized)) {
+    return <SetupNeeded issues={setupIssues} />;
+  }
+
+  if (session.authorized && !data.onboardingCompleted && session) {
+    return (
+      <div id="shell">
+        <div id="app" className={rtl ? "rtl" : ""} dir={rtl ? "rtl" : "ltr"} lang={lang}>
+          <header className="top">
+            <div className="brand">
+              <img src="/img/logo.png" alt="EZTeck" />
+            </div>
+            <div className="title">Welcome</div>
+          </header>
+          <Onboarding
+            lang={lang}
+            customLangs={data.customLangs}
+            onDone={async (next) => {
+              await refresh();
+              setScreen(next);
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   const pending = data.approvals.filter((a) => a.status === "pending");
   const open = data.tasks.filter((task) => !task.done);
   const waiting = open.filter((task) => task.waiting);
@@ -221,15 +306,17 @@ export function AppShell() {
     language: L(lang, "language"),
     ceo: "CEO",
     rooms: L(lang, "rooms"),
+    connections: L(lang, "connections"),
+    keys: L(lang, "keys"),
   };
-  const showBack = ["agent", "settings", "language", "ceo", "rooms"].includes(screen);
+  const showBack = ["agent", "settings", "language", "ceo", "rooms", "connections", "keys"].includes(screen);
 
   return (
     <div id="shell">
       <div id="app" className={rtl ? "rtl" : ""} dir={rtl ? "rtl" : "ltr"} lang={lang}>
         <header className="top">
           {showBack ? (
-            <button className="back" aria-label={L(lang, "back")} onClick={() => setScreen(screen === "language" ? "settings" : "team")}>
+            <button className="back" aria-label={L(lang, "back")} onClick={() => setScreen(screen === "language" || screen === "connections" || screen === "keys" ? "settings" : "team")}>
               <svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" /></svg>
             </button>
           ) : (
@@ -239,15 +326,15 @@ export function AppShell() {
           )}
           <div className="title">{titleMap[screen]}</div>
           <div className="right">
-            <span>{L(lang, "example")}</span>
-            <button className={`gear ${screen === "settings" ? "on" : ""}`} aria-label={L(lang, "settings")} onClick={() => setScreen("settings")}>
+            {data.demoEnabled ? <span>{L(lang, "demoBadge")}</span> : null}
+            <button className={`gear ${screen === "settings" || screen === "connections" || screen === "keys" ? "on" : ""}`} aria-label={L(lang, "settings")} onClick={() => setScreen("settings")}>
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" /></svg>
             </button>
           </div>
         </header>
 
         {screen === "team" && (
-          <TeamView data={data} lang={lang} onCeo={() => setScreen("ceo")} onAgent={() => setScreen("agent")} onRooms={() => setScreen("rooms")} onAdd={addTask} />
+          <TeamView data={data} lang={lang} onCeo={() => setScreen("ceo")} onAgent={() => setScreen("agent")} onRooms={() => setScreen("rooms")} onAdd={addTask} onConnect={() => setScreen("connections")} onDemo={() => setDemo(true)} />
         )}
         {screen === "agent" && (
           <AgentView
@@ -275,8 +362,20 @@ export function AppShell() {
           </div>
         )}
         {screen === "settings" && (
-          <SettingsView session={session} data={data} lang={lang} onLanguage={() => setScreen("language")} />
+          <SettingsView
+            session={session}
+            data={data}
+            lang={lang}
+            onLanguage={() => setScreen("language")}
+            onConnections={() => setScreen("connections")}
+            onKeys={() => setScreen("keys")}
+            onDemo={setDemo}
+          />
         )}
+        {screen === "connections" && (
+          <ConnectionsView banner={googleBanner} onKeys={() => setScreen("keys")} />
+        )}
+        {screen === "keys" && <KeysView />}
         {screen === "language" && (
           <LanguageView
             lang={lang}
@@ -358,6 +457,8 @@ function TeamView({
   onAgent,
   onRooms,
   onAdd,
+  onConnect,
+  onDemo,
 }: {
   data: Data;
   lang: string;
@@ -365,11 +466,14 @@ function TeamView({
   onAgent: () => void;
   onRooms: () => void;
   onAdd: () => void;
+  onConnect: () => void;
+  onDemo: () => void;
 }) {
   const current = data.tasks.find((task) => !task.done && !task.waiting) || data.tasks.find((task) => !task.done);
   const next = data.tasks.find((task) => !task.done && task !== current);
+  const empty = !current && !next;
   return (
-    <div className="view has-fab tight">
+    <div className={`view tight${empty ? "" : " has-fab"}`}>
       <div className="map">
         <button className="ceo-node" onClick={onCeo} aria-label="Open CEO">
           <img src="/img/bot-ceo.png" alt="CEO" />
@@ -391,16 +495,35 @@ function TeamView({
           <h3>{L(lang, "rooms")}</h3>
           <p>{L(lang, "roomsSoon")}</p>
         </button>
-        {current ? <TaskCard task={current} /> : null}
-        {next ? <TaskCard task={next} muted /> : null}
+        {empty ? (
+          <div className="empty-card">
+            <h3>{L(lang, "emptyTitle")}</h3>
+            <p>{L(lang, "emptyBody")}</p>
+            <div className="row-actions">
+              <button className="btn primary" type="button" onClick={onConnect}>
+                {L(lang, "connections")}
+              </button>
+              <button className="btn ghost" type="button" onClick={onDemo}>
+                {L(lang, "tryDemo")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {current ? <TaskCard task={current} /> : null}
+            {next ? <TaskCard task={next} muted /> : null}
+          </>
+        )}
         <p className="caption">
           {L(lang, "captionNow")}
           <b>{L(lang, "captionOk")}</b>
         </p>
       </div>
-      <button className="fab" onClick={onAdd}>
-        + {L(lang, "addTask")}
-      </button>
+      {empty ? null : (
+        <button className="fab" onClick={onAdd}>
+          + {L(lang, "addTask")}
+        </button>
+      )}
     </div>
   );
 }
@@ -587,7 +710,7 @@ function CeoView({ lang, data }: { lang: string; data: Data }) {
           <div className="stat"><b>{open}</b><s>{L(lang, "inProgress")}</s></div>
         </div>
         <p>
-          {data.inbox.filter((m) => m.unread).length} unread messages in the demo inbox. {data.calendar.length} upcoming calendar items. (example)
+          {data.inbox.filter((m) => m.unread).length} unread messages. {data.calendar.length} upcoming calendar items.
         </p>
       </article>
       <article className="report">
@@ -608,11 +731,17 @@ function SettingsView({
   data,
   lang,
   onLanguage,
+  onConnections,
+  onKeys,
+  onDemo,
 }: {
   session: Session;
   data: Data;
   lang: string;
   onLanguage: () => void;
+  onConnections: () => void;
+  onKeys: () => void;
+  onDemo: (enabled: boolean) => void;
 }) {
   const cur = langInfo(lang, data.customLangs);
   return (
@@ -624,10 +753,38 @@ function SettingsView({
           {cur.rtl ? ", RTL" : ""}
         </p>
       </button>
+      <button className="settings-card" onClick={onConnections} style={{ textAlign: "start" }}>
+        <h3>{L(lang, "connections")}</h3>
+        <p>
+          {data.google?.connected
+            ? `Google connected as ${data.google.email || "your account"}.`
+            : L(lang, "connectionsHint")}
+        </p>
+      </button>
+      <button className="settings-card" onClick={onKeys} style={{ textAlign: "start" }}>
+        <h3>{L(lang, "keys")}</h3>
+        <p>{L(lang, "keysHint")}</p>
+      </button>
       <div className="settings-card">
         <h3>{L(lang, "business")}</h3>
-        <p>{data.businessName}</p>
-        <p>{data.businessHours}</p>
+        <p>{data.ownerName || L(lang, "signedIn")}</p>
+        <p>{data.businessName || "No business name yet"}</p>
+        {data.businessType ? <p>{data.businessType}</p> : null}
+      </div>
+      <div className="settings-card">
+        <h3>{L(lang, "demoData")}</h3>
+        <p>{data.demoEnabled ? L(lang, "demoOn") : L(lang, "demoOff")}</p>
+        <div className="row-actions">
+          {data.demoEnabled ? (
+            <button className="btn ghost" type="button" onClick={() => onDemo(false)}>
+              {L(lang, "clearDemo")}
+            </button>
+          ) : (
+            <button className="btn primary" type="button" onClick={() => onDemo(true)}>
+              {L(lang, "tryDemo")}
+            </button>
+          )}
+        </div>
       </div>
       <div className="settings-card">
         <h3>{L(lang, "prototype")}</h3>

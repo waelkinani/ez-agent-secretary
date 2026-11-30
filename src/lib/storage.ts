@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Redis } from "@upstash/redis";
 import type { AppStore } from "@/lib/types";
-import { seedStore } from "@/lib/demo-data";
+import { emptyStore, normalizeStore } from "@/lib/demo-data";
 
 const KEY = "ez-agent-secretary:store";
 const FILE = path.join(process.cwd(), ".data", "store.json");
@@ -32,10 +32,14 @@ export function storageKind(): "redis" | "file" | "memory" {
   return "file";
 }
 
+export function hasRedis(): boolean {
+  return hasRedisEnv();
+}
+
 async function readFileStore(): Promise<AppStore | null> {
   try {
     const raw = await readFile(FILE, "utf8");
-    return JSON.parse(raw) as AppStore;
+    return normalizeStore(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -46,7 +50,6 @@ async function writeFileStore(store: AppStore): Promise<void> {
     await mkdir(path.dirname(FILE), { recursive: true });
     await writeFile(FILE, JSON.stringify(store, null, 2), "utf8");
   } catch (err) {
-    // On a read-only host (some serverless filesystems) keep memory only.
     console.warn("Local file store is not writable; using in-memory storage for this process.", err);
   }
 }
@@ -57,13 +60,13 @@ export async function loadStore(): Promise<AppStore> {
   if (r) {
     const data = await r.get<AppStore>(KEY);
     if (data && typeof data === "object") {
-      memory = data;
-      return data;
+      memory = normalizeStore(data);
+      return memory;
     }
-    const seeded = seedStore();
-    await r.set(KEY, seeded);
-    memory = seeded;
-    return seeded;
+    const fresh = emptyStore();
+    await r.set(KEY, fresh);
+    memory = fresh;
+    return fresh;
   }
 
   if (memory) return memory;
@@ -72,10 +75,10 @@ export async function loadStore(): Promise<AppStore> {
     memory = fromFile;
     return fromFile;
   }
-  const seeded = seedStore();
-  memory = seeded;
-  await writeFileStore(seeded);
-  return seeded;
+  const fresh = emptyStore();
+  memory = fresh;
+  await writeFileStore(fresh);
+  return fresh;
 }
 
 export async function saveStore(store: AppStore): Promise<void> {
@@ -96,9 +99,17 @@ export async function updateStore(fn: (store: AppStore) => void | Promise<void>)
   return store;
 }
 
+/** Public snapshot with token and secret fields removed. */
+export function publicStore(store: AppStore): Omit<AppStore, "googleTokensEnc" | "appSecretsEnc"> {
+  const { googleTokensEnc: _tokens, appSecretsEnc: _secrets, ...rest } = store;
+  void _tokens;
+  void _secrets;
+  return rest;
+}
+
 /** Test helper: replace in-memory state without touching Redis. */
 export function resetMemoryStore(store?: AppStore): AppStore {
-  memory = store ?? seedStore();
+  memory = store ?? emptyStore();
   redis = null;
   return memory;
 }
