@@ -20,9 +20,11 @@ const SCOPE_LABELS: Record<string, string> = {
 export function ConnectionsView({
   banner,
   onKeys,
+  onBrain,
 }: {
   banner?: string;
   onKeys: () => void;
+  onBrain: () => void;
 }) {
   const [data, setData] = useState<Connections | null>(null);
   const [error, setError] = useState("");
@@ -65,8 +67,16 @@ export function ConnectionsView({
     <div className="view">
       {banner ? <p className="banner">{banner}</p> : null}
       <p className="lead">
-        Connect an account so the Secretary can work with your real inbox and calendar. Sending email and adding events always wait for your OK.
+        Connect an account so the Secretary can work with your real inbox and calendar. Sending email and adding events always wait for your OK. Choose the thinking engine under Brain.
       </p>
+
+      <button className="settings-card" type="button" onClick={onBrain} style={{ textAlign: "start", width: "100%" }}>
+        <div className="conn-head">
+          <h3>Brain</h3>
+          <span className="status-pill ok">Gemini default</span>
+        </div>
+        <p>Connect a different engine: Gemini, Claude, ChatGPT, local Ollama, or AI Gateway.</p>
+      </button>
 
       <article className="settings-card">
         <div className="conn-head">

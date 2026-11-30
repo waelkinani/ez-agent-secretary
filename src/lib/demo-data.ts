@@ -1,3 +1,4 @@
+import { defaultBrainSettings, normalizeBrainSettings } from "@/lib/brain";
 import type { AppStore, HelpTopic } from "@/lib/types";
 
 function isoHoursAgo(hours: number): string {
@@ -23,6 +24,7 @@ export function emptyStore(): AppStore {
     helpWith: [],
     onboardingCompleted: false,
     demoEnabled: false,
+    brain: defaultBrainSettings(),
   };
 }
 
@@ -202,5 +204,6 @@ export function normalizeStore(raw: unknown): AppStore {
     businessType: s.businessType || "",
     onboardingCompleted: Boolean(s.onboardingCompleted),
     demoEnabled: Boolean(s.demoEnabled),
+    brain: normalizeBrainSettings(s.brain),
   };
 }

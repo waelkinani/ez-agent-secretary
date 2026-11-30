@@ -297,3 +297,24 @@ h1{font-size:28px;line-height:1.15;margin:0 0 8px}
 .empty-card h3{font-size:18px;margin-bottom:6px}
 .empty-card p{color:var(--muted);font-size:13px}
 a.btn{text-decoration:none}
+
+.fields select{
+  width:100%;
+  margin-top:4px;
+  border-radius:12px;
+  border:1px solid var(--line);
+  background:var(--card);
+  color:inherit;
+  font:inherit;
+  padding:10px 12px;
+}
+.brain-primary{display:flex;align-items:center;gap:8px;margin:0}
+.brain-primary h3{margin:0}
+.brain-primary input{accent-color:var(--lime)}
+.brain-card.selected{border-color:rgba(187,244,68,.45)}
+.fallback-list{list-style:none;padding:0;margin:10px 0 0}
+.fallback-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.fallback-list li:last-child{border-bottom:0}
+.fallback-list label{display:flex;align-items:center;gap:8px;color:inherit;font-size:14px;margin:0}
+.fallback-move{display:flex;gap:6px}
+.btn.sm{padding:4px 8px;font-size:12px}

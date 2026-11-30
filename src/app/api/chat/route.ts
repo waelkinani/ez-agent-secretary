@@ -8,7 +8,7 @@ import { createSecretaryAgent } from "@/lib/agent";
 import { requireOwner } from "@/lib/auth";
 import { demoSecretaryReply, demoUiStream } from "@/lib/demo-chat";
 import { detectReplyLanguage } from "@/lib/language";
-import { getSecretaryModel, hasLiveModelAsync } from "@/lib/model";
+import { getLiveBrain, hasLiveModelAsync } from "@/lib/model";
 import { persistApprovalRequests } from "@/lib/persist-approvals";
 import { loadStore } from "@/lib/storage";
 
@@ -43,23 +43,29 @@ export async function POST(req: Request) {
     demoEnabled: store.demoEnabled,
   };
 
-  if (!(await hasLiveModelAsync())) {
+  if (!(await hasLiveModelAsync("secretary"))) {
     const demo = await demoSecretaryReply(messages, body.lang || "en");
     return demoUiStream(demo.text);
   }
 
-  const agent = createSecretaryAgent(await getSecretaryModel(), replyLang, profile);
-  const result = await agent.stream({
-    messages: await convertToModelMessages(messages),
-  });
+  try {
+    const brain = await getLiveBrain("secretary");
+    const agent = createSecretaryAgent(brain.model, replyLang, profile);
+    const result = await agent.stream({
+      messages: await convertToModelMessages(messages),
+    });
 
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({
-      stream: result.stream,
-      originalMessages: messages,
-      onEnd: async ({ messages: next }) => {
-        await persistApprovalRequests(next);
-      },
-    }),
-  });
+    return createUIMessageStreamResponse({
+      stream: toUIMessageStream({
+        stream: result.stream,
+        originalMessages: messages,
+        onEnd: async ({ messages: next }) => {
+          await persistApprovalRequests(next);
+        },
+      }),
+    });
+  } catch {
+    const demo = await demoSecretaryReply(messages, body.lang || "en");
+    return demoUiStream(demo.text);
+  }
 }

@@ -1,17 +1,30 @@
 import { useEffect, useState } from "react";
 
+type SecretHint = { set: boolean; hint?: string };
+
 type SecretsInfo = {
   hasEncryptionKey: boolean;
   oauthConfigured: boolean;
-  gemini: { set: boolean; hint?: string };
-  oauthClientId: { set: boolean; hint?: string };
-  oauthClientSecret: { set: boolean; hint?: string };
-  source: { gemini: string; oauth: string };
+  gemini: SecretHint;
+  anthropic: SecretHint;
+  openai: SecretHint;
+  gateway: SecretHint;
+  oauthClientId: SecretHint;
+  oauthClientSecret: SecretHint;
+  source: { gemini: string; anthropic: string; openai: string; gateway: string; oauth: string };
 };
+
+function hint(info: SecretHint | undefined): string {
+  if (!info?.set) return "(not set)";
+  return `(${info.hint})`;
+}
 
 export function KeysView() {
   const [info, setInfo] = useState<SecretsInfo | null>(null);
   const [geminiKey, setGeminiKey] = useState("");
+  const [anthropicKey, setAnthropicKey] = useState("");
+  const [openaiKey, setOpenaiKey] = useState("");
+  const [gatewayKey, setGatewayKey] = useState("");
   const [oauthClientId, setOauthClientId] = useState("");
   const [oauthClientSecret, setOauthClientSecret] = useState("");
   const [message, setMessage] = useState("");
@@ -35,6 +48,9 @@ export function KeysView() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         geminiKey: geminiKey.trim() || undefined,
+        anthropicKey: anthropicKey.trim() || undefined,
+        openaiKey: openaiKey.trim() || undefined,
+        gatewayKey: gatewayKey.trim() || undefined,
         oauthClientId: oauthClientId.trim() || undefined,
         oauthClientSecret: oauthClientSecret.trim() || undefined,
       }),
@@ -47,6 +63,9 @@ export function KeysView() {
     }
     setInfo((await res.json()) as SecretsInfo);
     setGeminiKey("");
+    setAnthropicKey("");
+    setOpenaiKey("");
+    setGatewayKey("");
     setOauthClientId("");
     setOauthClientSecret("");
     setMessage("Saved. Keys are stored encrypted on the server and are not shown again.");
@@ -63,7 +82,7 @@ export function KeysView() {
   return (
     <div className="view">
       <p className="lead">
-        Paste keys here so you do not have to edit a file. They are stored encrypted on the server and are never sent back to the browser.
+        Paste keys here so you do not have to edit a file. They are stored encrypted on the server and are never sent back to the browser. Saved keys are only shown masked.
       </p>
       {!info.hasEncryptionKey ? (
         <p className="banner">
@@ -72,7 +91,7 @@ export function KeysView() {
       ) : null}
       <form className="fields" onSubmit={save}>
         <label>
-          Gemini API key {info.gemini.set ? `(${info.gemini.hint})` : "(not set)"}
+          Gemini API key {hint(info.gemini)}
           <input
             type="password"
             autoComplete="off"
@@ -82,7 +101,37 @@ export function KeysView() {
           />
         </label>
         <label>
-          Google OAuth client ID {info.oauthClientId.set ? `(${info.oauthClientId.hint})` : "(not set)"}
+          Claude API key (Anthropic) {hint(info.anthropic)}
+          <input
+            type="password"
+            autoComplete="off"
+            value={anthropicKey}
+            onChange={(e) => setAnthropicKey(e.target.value)}
+            placeholder="Paste a new key to replace the saved one"
+          />
+        </label>
+        <label>
+          ChatGPT API key (OpenAI) {hint(info.openai)}
+          <input
+            type="password"
+            autoComplete="off"
+            value={openaiKey}
+            onChange={(e) => setOpenaiKey(e.target.value)}
+            placeholder="Paste a new key to replace the saved one"
+          />
+        </label>
+        <label>
+          AI Gateway API key {hint(info.gateway)}
+          <input
+            type="password"
+            autoComplete="off"
+            value={gatewayKey}
+            onChange={(e) => setGatewayKey(e.target.value)}
+            placeholder="Paste a new key to replace the saved one"
+          />
+        </label>
+        <label>
+          Google OAuth client ID {hint(info.oauthClientId)}
           <input
             autoComplete="off"
             value={oauthClientId}
@@ -91,7 +140,7 @@ export function KeysView() {
           />
         </label>
         <label>
-          Google OAuth client secret {info.oauthClientSecret.set ? `(${info.oauthClientSecret.hint})` : "(not set)"}
+          Google OAuth client secret {hint(info.oauthClientSecret)}
           <input
             type="password"
             autoComplete="off"
@@ -106,7 +155,7 @@ export function KeysView() {
       </form>
       {message ? <p className="lead">{message}</p> : null}
       <p className="caption">
-        How to get a Gemini key: docs/get-gemini-key.md. How to create the Google client: docs/connect-google.md.
+        How to choose a brain and get keys: docs/choose-a-brain.md. Gemini: docs/get-gemini-key.md. Google client: docs/connect-google.md.
       </p>
     </div>
   );

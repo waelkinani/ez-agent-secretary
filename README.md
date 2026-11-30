@@ -28,8 +28,8 @@ Step-by-step help, including a manual path if you prefer the terminal: [docs/ins
 - A first run that starts empty. You can turn on "Try demo data" in Settings if you want example messages.
 - Safe tools run on their own (Auto): summarize inbox, draft an email, draft a review reply, create a follow-up task, write a daily summary.
 - Send, post, and calendar writes wait for your OK. They never run until you approve them in the app.
-- Settings > Connections to link Gmail, Calendar, and Drive. Outlook, Slack, and Google Business Profile reviews are listed as coming soon.
-- Settings > Keys so you can paste a Gemini key and Google client details without editing a file.
+- Settings > Connections to link Gmail, Calendar, and Drive, and Settings > Connections > Brain to choose the thinking engine (Gemini by default, or Claude, ChatGPT, local Ollama, or AI Gateway). Outlook, Slack, and Google Business Profile reviews are listed as coming soon.
+- Settings > Keys so you can paste provider keys and Google client details without editing a file. Saved keys are stored encrypted and only shown masked.
 - English by default. You can add any language. Arabic includes a right-to-left layout.
 - Storage in a local file by default, or Upstash Redis (required on Vercel).
 
@@ -41,7 +41,7 @@ You (browser or phone)
         v
 EZ Agent Secretary (Next.js app, local or on Vercel)
         |
-        +-- Secretary agent (Gemini 3.5 Flash-Lite, or demo replies if no key)
+        +-- Secretary agent (your chosen brain, Gemini 3.5 Flash-Lite by default, or demo replies if no key)
         |         |
         |         +-- Auto tools (summaries, drafts, tasks)
         |         +-- Needs OK tools (send, post, add calendar event)
@@ -55,6 +55,7 @@ EZ Agent Secretary (Next.js app, local or on Vercel)
 ## Other guides
 
 - [Install on Windows or a Mac](docs/install.md)
+- [Choose a brain (Gemini, Claude, ChatGPT, Ollama, AI Gateway)](docs/choose-a-brain.md)
 - [Get a free Gemini key](docs/get-gemini-key.md)
 - [Connect a Google account](docs/connect-google.md)
 - [Deploy on Vercel](docs/deploy-vercel.md)
@@ -64,7 +65,7 @@ EZ Agent Secretary (Next.js app, local or on Vercel)
 
 - `npm run setup` - checks your Node.js version, copies `.env.example` to `.env.local` if needed, and generates `ENCRYPTION_KEY`
 - `npm run dev` - starts the local app
-- `npm test` - runs the unit tests (tools, approval gating, language, empty start, OAuth)
+- `npm test` - runs the unit tests (tools, approval gating, language, empty start, OAuth, brain selection and fallback)
 - `npm run build` - production build
 
 ## Your keys stay on your machine

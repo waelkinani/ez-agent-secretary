@@ -98,6 +98,26 @@ export type AppSecrets = {
   geminiKey?: string;
   oauthClientId?: string;
   oauthClientSecret?: string;
+  anthropicKey?: string;
+  openaiKey?: string;
+  gatewayKey?: string;
+};
+
+export type BrainProviderId = "gemini" | "claude" | "chatgpt" | "ollama" | "gateway";
+
+export type BrainChoice = {
+  provider: BrainProviderId;
+  model: string;
+};
+
+export type BrainSettings = {
+  primary: BrainChoice;
+  models: Record<BrainProviderId, string>;
+  /** Providers to try, in order, if the primary brain fails. */
+  fallback: BrainProviderId[];
+  ollamaBaseUrl: string;
+  /** Optional brain override per agent id (secretary, ceo). */
+  agentOverrides: Record<string, BrainChoice>;
 };
 
 export type AppStore = {
@@ -124,6 +144,7 @@ export type AppStore = {
   driveFolders?: DriveFolders;
   /** Encrypted API keys entered in Settings. Never send this field to the browser. */
   appSecretsEnc?: string;
+  brain?: BrainSettings;
 };
 
 export type ChatRequestBody = {

@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BrainView } from "@/components/BrainView";
 import { ConnectionsView } from "@/components/ConnectionsView";
 import { KeysView } from "@/components/KeysView";
 import { Onboarding } from "@/components/Onboarding";
@@ -19,7 +20,7 @@ type Session = {
   authorized: boolean;
   passcodeRequired: boolean;
   hasLiveModel: boolean;
-  modelSource: "google" | "gateway" | "none";
+  modelSource: string;
   storage: "redis" | "file" | "memory";
   hosted?: boolean;
   setupIssues?: Array<"owner-passcode" | "redis" | "encryption-key">;
@@ -27,7 +28,7 @@ type Session = {
   hasEncryptionKey?: boolean;
 };
 
-type Screen = "team" | "agent" | "chat" | "approvals" | "settings" | "language" | "ceo" | "rooms" | "connections" | "keys";
+type Screen = "team" | "agent" | "chat" | "approvals" | "settings" | "language" | "ceo" | "rooms" | "connections" | "keys" | "brain";
 type AgentPane = "now" | "ok" | "done" | "chat";
 
 type Data = {
@@ -308,15 +309,16 @@ export function AppShell() {
     rooms: L(lang, "rooms"),
     connections: L(lang, "connections"),
     keys: L(lang, "keys"),
+    brain: L(lang, "brain"),
   };
-  const showBack = ["agent", "settings", "language", "ceo", "rooms", "connections", "keys"].includes(screen);
+  const showBack = ["agent", "settings", "language", "ceo", "rooms", "connections", "keys", "brain"].includes(screen);
 
   return (
     <div id="shell">
       <div id="app" className={rtl ? "rtl" : ""} dir={rtl ? "rtl" : "ltr"} lang={lang}>
         <header className="top">
           {showBack ? (
-            <button className="back" aria-label={L(lang, "back")} onClick={() => setScreen(screen === "language" || screen === "connections" || screen === "keys" ? "settings" : "team")}>
+            <button className="back" aria-label={L(lang, "back")} onClick={() => setScreen(screen === "brain" ? "connections" : screen === "language" || screen === "connections" || screen === "keys" ? "settings" : "team")}>
               <svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" /></svg>
             </button>
           ) : (
@@ -327,7 +329,7 @@ export function AppShell() {
           <div className="title">{titleMap[screen]}</div>
           <div className="right">
             {data.demoEnabled ? <span>{L(lang, "demoBadge")}</span> : null}
-            <button className={`gear ${screen === "settings" || screen === "connections" || screen === "keys" ? "on" : ""}`} aria-label={L(lang, "settings")} onClick={() => setScreen("settings")}>
+            <button className={`gear ${screen === "settings" || screen === "connections" || screen === "keys" || screen === "brain" ? "on" : ""}`} aria-label={L(lang, "settings")} onClick={() => setScreen("settings")}>
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" /></svg>
             </button>
           </div>
@@ -373,8 +375,9 @@ export function AppShell() {
           />
         )}
         {screen === "connections" && (
-          <ConnectionsView banner={googleBanner} onKeys={() => setScreen("keys")} />
+          <ConnectionsView banner={googleBanner} onKeys={() => setScreen("keys")} onBrain={() => setScreen("brain")} />
         )}
+        {screen === "brain" && <BrainView onKeys={() => setScreen("keys")} />}
         {screen === "keys" && <KeysView />}
         {screen === "language" && (
           <LanguageView

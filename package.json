@@ -12,7 +12,9 @@
     "setup": "node scripts/setup.mjs"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.111",
     "@ai-sdk/google": "^4.0.128",
+    "@ai-sdk/openai": "^4.0.125",
     "@ai-sdk/react": "^4.0.189",
     "@upstash/redis": "^1.41.1",
     "ai": "^7.0.184",

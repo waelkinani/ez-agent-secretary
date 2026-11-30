@@ -1,6 +1,16 @@
 import { decryptString, encryptString, hasEncryptionKey } from "@/lib/crypto-secrets";
 import { loadStore, updateStore } from "@/lib/storage";
+import type { ResolvedBrainSecrets } from "@/lib/brain";
 import type { AppSecrets } from "@/lib/types";
+
+const SECRET_FIELDS = [
+  "geminiKey",
+  "oauthClientId",
+  "oauthClientSecret",
+  "anthropicKey",
+  "openaiKey",
+  "gatewayKey",
+] as const;
 
 export async function readAppSecrets(): Promise<AppSecrets> {
   if (!hasEncryptionKey()) return {};
@@ -22,17 +32,12 @@ export async function writeAppSecrets(patch: AppSecrets): Promise<AppSecrets> {
   await updateStore((store) => {
     const current = store.appSecretsEnc ? (JSON.parse(decryptString(store.appSecretsEnc)) as AppSecrets) : {};
     next = { ...current };
-    if (typeof patch.geminiKey === "string") {
-      const value = patch.geminiKey.trim();
-      if (value) next.geminiKey = value;
-    }
-    if (typeof patch.oauthClientId === "string") {
-      const value = patch.oauthClientId.trim();
-      if (value) next.oauthClientId = value;
-    }
-    if (typeof patch.oauthClientSecret === "string") {
-      const value = patch.oauthClientSecret.trim();
-      if (value) next.oauthClientSecret = value;
+    for (const key of SECRET_FIELDS) {
+      const raw = patch[key];
+      if (typeof raw === "string") {
+        const value = raw.trim();
+        if (value) next[key] = value;
+      }
     }
     store.appSecretsEnc = encryptString(JSON.stringify(next));
   });
@@ -44,6 +49,17 @@ export async function resolveGeminiKey(): Promise<string | undefined> {
   if (stored) return stored;
   const fromEnv = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
   return fromEnv || undefined;
+}
+
+export async function resolveBrainSecrets(): Promise<ResolvedBrainSecrets> {
+  const stored = await readAppSecrets();
+  const pick = (storedValue?: string, envValue?: string) => storedValue?.trim() || envValue?.trim() || undefined;
+  return {
+    geminiKey: pick(stored.geminiKey, process.env.GOOGLE_GENERATIVE_AI_API_KEY),
+    anthropicKey: pick(stored.anthropicKey, process.env.ANTHROPIC_API_KEY),
+    openaiKey: pick(stored.openaiKey, process.env.OPENAI_API_KEY),
+    gatewayKey: pick(stored.gatewayKey, process.env.AI_GATEWAY_API_KEY),
+  };
 }
 
 export async function resolveOAuthClient(): Promise<{ clientId?: string; clientSecret?: string }> {
